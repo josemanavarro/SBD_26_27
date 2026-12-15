@@ -2,6 +2,7 @@ import os
 import boto3
 import time
 import duckdb
+import io
 
 MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "http://minio:9000")
 MINIO_HOST = os.getenv("MINIO_HOST", "minio:9000")
@@ -54,7 +55,7 @@ def main():
 
     # Para ir auditando los tamaños de ficheros y datos
     csv_bytes = get_bucket_size(s3, "bronze-raw", "ventas/ventas_raw.csv")
-    pq_bytes = get_bucket_size(s3, "silver-curated", "ventas/")
+    pq_bytes = get_bucket_size(s3, "silver-curated", "silver/")
     ahorro = (1 - pq_bytes / csv_bytes) * 100
     
     print(f"[INFO] Tamaño en bruto {csv_bytes}")
@@ -81,7 +82,7 @@ def main():
             categoria,
             COUNT(*) AS pedidos,
             ROUND(SUM(importe_total), 2) AS facturacion
-            FROM read_csv_auto('s3://silver-curated/ventas/**/*.parquet', hive_partitioning=true)            
+            FROM read_parquet('s3://silver-curated/ventas/**/*.parquet', hive_partitioning=true)            
             WHERE anio = 2024
             GROUP BY categoria
             ORDER BY facturacion DESC
@@ -154,8 +155,8 @@ def main():
         q3.fetchall(),
     )
 
-    con.close
+    con.close()
     
 
-if __name__ == "main":
+if __name__ == "__main__":
     main()
